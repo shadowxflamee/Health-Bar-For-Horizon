@@ -1,0 +1,35 @@
+name: Build hmod
+
+# Press "Run workflow" on the Actions tab, or just push a commit.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Horizon docs say to build with a cargo-horizon-mod from the same commit
+      # as the SDK pinned in Cargo.toml ([package.metadata.horizon] sdk).
+      - name: Install cargo-horizon-mod at the pinned SDK commit
+        run: |
+          SDK=$(grep -oP 'sdk = "\K[0-9a-f]{40}' Cargo.toml)
+          echo "SDK commit: $SDK"
+          cargo install --locked --git https://github.com/horizon-rust/horizon --rev "$SDK" cargo-horizon-mod
+
+      # Installs the pinned Rust toolchain (with rust-src) through rustup by itself,
+      # fetches the SDK, builds mod.wasm and packs target/horizon-mod/<id>.hmod.
+      - name: Build the .hmod
+        run: cargo horizon-mod build --wasm
+
+      - name: Show the result
+        run: ls -l target/horizon-mod/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hmod
+          path: target/horizon-mod/*.hmod
+          if-no-files-found: error
